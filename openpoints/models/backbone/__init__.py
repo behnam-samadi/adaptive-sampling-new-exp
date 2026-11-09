@@ -9,4 +9,5 @@ from .pct import Pct
 from .randlanet import RandLANet
 from .curvenet import CurveNet
 from .simpleview import MVModel
+from .pointvector import *
 #from .pointtransformer import PTSeg

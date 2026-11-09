@@ -23,8 +23,12 @@ from openpoints.scheduler import build_scheduler_from_cfg
 from openpoints.loss import build_criterion_from_cfg
 from openpoints.models import build_model_from_cfg
 import math
-from proposedGrouping.kdtree_grouping_split import *
+
+#from proposedGrouping.kdtree_grouping_split import *
+#from proposedGrouping.z_order_based import *
+from proposedGrouping.trimmed_z_order import *
 #from proposedGrouping.kdtree_grouping_variance_fast import *
+from proposedGrouping.kdtree_grouping_fast import *
 #from proposedGrouping.kdtree_grouping_variance_fast_condition import *
 #from proposedGrouping.kdtree_grouping_bucket_size import *
 #from proposedGrouping.kdtree_grouping_bucket_size import *
@@ -39,6 +43,147 @@ global NOISE_LEVEL
 
 from sklearn.cluster import KMeans 
 from IPython.core.debugger import set_trace
+
+
+
+# ============================================================
+# Save sample and original point clouds for introduction figures
+# ============================================================
+
+INTRO_FIG_DIR = "/mnt/clientshare/samadi/research/intro_fig"
+INTRO_FIG_NUM_SAMPLES = 10
+
+
+def labels_to_rgb(labels, cmap=None):
+    """
+    Convert semantic labels into RGB colors.
+
+    Uses the dataset color map where possible. Labels that are outside
+    the color map receive deterministic fallback colors.
+
+    Returns an (N, 3) float32 array in [0, 1].
+    """
+    labels = np.asarray(labels).reshape(-1)
+    label_ids = labels.astype(np.int64)
+
+    colors = np.zeros((len(labels), 3), dtype=np.float32)
+
+    if cmap is not None:
+        cmap = np.asarray(cmap, dtype=np.float32)
+        if cmap.ndim == 2 and cmap.shape[1] >= 3:
+            if cmap.max(initial=0) > 1:
+                cmap = cmap / 255.0
+            cmap = np.clip(cmap[:, :3], 0.0, 1.0)
+
+            valid = (
+                (label_ids >= 0)
+                & (label_ids < len(cmap))
+            )
+            colors[valid] = cmap[label_ids[valid]]
+
+            # Give unmapped labels stable, distinguishable colors.
+            invalid_ids = np.unique(label_ids[~valid])
+        else:
+            invalid_ids = np.unique(label_ids)
+    else:
+        invalid_ids = np.unique(label_ids)
+
+    import colorsys
+
+    for lab in invalid_ids:
+        # Deterministic color for each unmapped label.
+        hue = (int(lab) * 0.618033988749895) % 1.0
+        rgb = colorsys.hsv_to_rgb(hue, 0.85, 1.0)
+        colors[label_ids == lab] = rgb
+
+    return colors
+
+
+def save_intro_point_clouds(coord, feat, label, idx_points, cmap=None):
+    """
+    Save the first 10 samples and the complete point cloud.
+
+    Each saved file is an N x 6 array:
+        [x, y, z, r, g, b]
+
+    RGB colors are normalized to [0, 1].
+    """
+    if label is None:
+        logging.warning(
+            "Skipping introduction figures: ground-truth labels unavailable."
+        )
+        return
+
+    os.makedirs(INTRO_FIG_DIR, exist_ok=True)
+
+    coord = np.asarray(coord, dtype=np.float32)
+    feat = np.asarray(feat, dtype=np.float32)
+    label = np.asarray(label).reshape(-1)
+
+    if coord.shape[0] != feat.shape[0] or coord.shape[0] != len(label):
+        raise ValueError(
+            "Coordinate, feature, and label arrays have different lengths."
+        )
+
+    # Preserve the original point colors.
+    original_rgb = np.clip(feat[:, :3], 0.0, 1.0)
+
+    # Convert semantic labels to visualization colors.
+    gt_rgb = labels_to_rgb(label, cmap)
+
+    # Entire original point cloud.
+    np.save(
+        os.path.join(INTRO_FIG_DIR, "original_rgb.npy"),
+        np.concatenate((coord, original_rgb), axis=1).astype(np.float32),
+    )
+
+    np.save(
+        os.path.join(INTRO_FIG_DIR, "original_gt.npy"),
+        np.concatenate((coord, gt_rgb), axis=1).astype(np.float32),
+    )
+
+    # First 10 samples, without running the neural network.
+    num_samples = min(INTRO_FIG_NUM_SAMPLES, len(idx_points))
+
+    for i in range(num_samples):
+        indices = np.asarray(idx_points[i], dtype=np.int64).reshape(-1)
+
+        if np.any(indices < 0) or np.any(indices >= len(coord)):
+            raise IndexError(
+                f"Sample {i + 1} contains invalid point indices."
+            )
+
+        sample_coord = coord[indices]
+        sample_rgb = original_rgb[indices]
+        sample_gt_rgb = gt_rgb[indices]
+
+        sample_number = f"{i + 1:02d}"
+
+        np.save(
+            os.path.join(INTRO_FIG_DIR, f"sample_{sample_number}_rgb.npy"),
+            np.concatenate(
+                (sample_coord, sample_rgb), axis=1
+            ).astype(np.float32),
+        )
+
+        np.save(
+            os.path.join(INTRO_FIG_DIR, f"sample_{sample_number}_gt.npy"),
+            np.concatenate(
+                (sample_coord, sample_gt_rgb), axis=1
+            ).astype(np.float32),
+        )
+
+        logging.info(
+            f"Saved sample {i + 1}/{num_samples}: "
+            f"{len(indices)} points"
+        )
+
+    logging.info(
+        f"Saved original point clouds and {num_samples} samples "
+        f"to {INTRO_FIG_DIR}"
+    )
+
+
 
 DOWNSAMPLE_RATE_FOR_CHUNKING = 0.1
 warnings.simplefilter(action='ignore', category=FutureWarning)
@@ -65,6 +210,9 @@ def generate_data_list(cfg):
                      'Area_{}'.format(cfg.dataset.common.test_area) in item]
     elif 'scannet' in cfg.dataset.common.NAME.lower():
         data_list = glob.glob(os.path.join(cfg.dataset.common.data_root, cfg.dataset.test.split, "*.pth"))
+        print(os.path.join(cfg.dataset.common.data_root, cfg.dataset.test.split, "*.pth"))
+        print(data_list)
+        
     elif 'semantickitti' in cfg.dataset.common.NAME.lower():
         if cfg.dataset.test.split == 'val':
             split_no = 1
@@ -144,7 +292,7 @@ def add_cluster_with_features_and_labels(coord, feat, label, num_points=800, spr
 
 
 
-def load_data_orig(data_path, cfg, fake = 0):
+def load_data_orig(data_path, cfg):
     label, feat = None, None
     if 's3dis' in cfg.dataset.common.NAME.lower():
         data = np.load(data_path)  # xyzrgbl, N*7
@@ -162,15 +310,15 @@ def load_data_orig(data_path, cfg, fake = 0):
         coord = load_pc_kitti(data_path[0])
         if cfg.dataset.test.split != 'test':
             label = load_label_kitti(data_path[1], remap_lut_read)
-    print("1before: ", coord.shape)
-    print("1before: ", feat.shape)
-    print("1before: ", label.shape)
+    # print("1before: ", coord.shape)
+    # print("1before: ", feat.shape)
+    # print("1before: ", label.shape)
     global NOISE_LEVEL
-    print(NOISE_LEVEL)
+    #print(NOISE_LEVEL)
     # coord, feat, label, _, _, _ = add_cluster_with_features_and_labels(coord, feat, label, NOISE_LEVEL)  # Disabled for experiments without synthetic noise
-    print("1after: ", coord.shape)
-    print("1after: ", feat.shape)
-    print("1after: ", label.shape)
+    # print("1after: ", coord.shape)
+    # print("1after: ", feat.shape)
+    # print("1after: ", label.shape)
     coord -= coord.min(0)
 
     idx_points = []
@@ -256,6 +404,152 @@ def estimate_max_k(N, max_leafs, min_k=1, max_k=None):
 
     return best_k
 
+
+
+import numpy as np
+from collections import Counter
+
+
+def inspect_chunks(coord, chunks, numpy_list=None, name="cloud"):
+    """
+    Inspect chunk indices against the original point cloud.
+
+    Checks:
+      - Out-of-range and negative indices
+      - Duplicate indices within and across chunks
+      - Original points never included in any chunk
+      - Differences between chunks and numpy_list
+      - Chunk sizes and index ranges
+    """
+    coord = np.asarray(coord)
+    n_points = len(coord)
+
+    print("\n" + "=" * 70)
+    print(f"CHUNK INSPECTION: {name}")
+    print("=" * 70)
+    print(f"Original point count: {n_points}")
+    print(f"Number of chunks:    {len(chunks)}")
+
+    all_indices = []
+    invalid_indices = []
+    duplicate_within = []
+
+    for i, chunk in enumerate(chunks):
+        indices = np.asarray(chunk).reshape(-1)
+
+        if not np.issubdtype(indices.dtype, np.integer):
+            if not np.all(np.isfinite(indices)) or not np.all(indices == np.floor(indices)):
+                print(f"ERROR: Chunk {i} contains non-integer indices!")
+                continue
+
+        indices = indices.astype(np.int64)
+
+        invalid = indices[(indices < 0) | (indices >= n_points)]
+
+        if len(invalid):
+            invalid_indices.extend(invalid.tolist())
+            print(
+                f"ERROR: Chunk {i}: {len(invalid)} out-of-range "
+                f"indices; examples={invalid[:10].tolist()}"
+            )
+
+        unique, counts = np.unique(indices, return_counts=True)
+        repeated = unique[counts > 1]
+
+        if len(repeated):
+            duplicate_within.append((i, repeated.tolist()))
+            print(
+                f"WARNING: Chunk {i} has {len(repeated)} repeated "
+                f"indices within itself; examples={repeated[:10].tolist()}"
+            )
+
+        valid = indices[(indices >= 0) & (indices < n_points)]
+        all_indices.extend(valid.tolist())
+
+        if i < 10 or i == len(chunks) - 1:
+            print(
+                f"Chunk {i:4d}: size={len(indices):7d}, "
+                f"valid={len(valid):7d}, "
+                f"min={indices.min() if len(indices) else 'N/A'}, "
+                f"max={indices.max() if len(indices) else 'N/A'}"
+            )
+
+    all_indices = np.asarray(all_indices, dtype=np.int64)
+
+    print("\n--- Global coverage ---")
+    print(f"Total valid chunk entries: {len(all_indices)}")
+
+    if len(all_indices):
+        unique_indices, occurrence_counts = np.unique(
+            all_indices, return_counts=True
+        )
+
+        missing = np.setdiff1d(
+            np.arange(n_points, dtype=np.int64),
+            unique_indices,
+        )
+        duplicated = unique_indices[occurrence_counts > 1]
+
+        print(f"Unique original points covered: {len(unique_indices)}")
+        print(f"Missing original points:         {len(missing)}")
+        print(f"Points appearing multiple times: {len(duplicated)}")
+
+        if len(missing):
+            print(f"Missing index examples: {missing[:30].tolist()}")
+
+        if len(duplicated):
+            print(
+                "Repeated index examples (index, count):",
+                list(zip(
+                    duplicated[:20].tolist(),
+                    occurrence_counts[occurrence_counts > 1][:20].tolist(),
+                )),
+            )
+    else:
+        print("ERROR: No valid indices found.")
+        missing = np.arange(n_points, dtype=np.int64)
+
+    if invalid_indices:
+        print(f"\nERROR: Total out-of-range entries: {len(invalid_indices)}")
+    else:
+        print("\nPASS: No out-of-range indices found.")
+
+    if numpy_list is not None:
+        print("\n--- chunks vs numpy_list ---")
+        print(f"Number of numpy_list entries: {len(numpy_list)}")
+
+        if len(chunks) != len(numpy_list):
+            print("ERROR: Different numbers of chunks and numpy_list entries!")
+        else:
+            different = []
+            for i, (chunk, item) in enumerate(zip(chunks, numpy_list)):
+                if not np.array_equal(chunk, item):
+                    different.append(i)
+
+            if different:
+                print(
+                    f"ERROR: {len(different)} entries differ; "
+                    f"examples={different[:20]}"
+                )
+            else:
+                print("PASS: Every chunks[i] equals numpy_list[i].")
+
+    print("=" * 70)
+
+    return {
+        "original_point_count": n_points,
+        "num_chunks": len(chunks),
+        "total_valid_entries": len(all_indices),
+        "unique_points_covered": (
+            len(np.unique(all_indices)) if len(all_indices) else 0
+        ),
+        "missing_indices": missing,
+        "out_of_range_indices": np.asarray(
+            invalid_indices, dtype=np.int64
+        ),
+    }
+
+
 def data_load_proposed(data_path, cfg, suggested_threshold = -1):
     label, feat = None, None
     if 's3dis' in cfg.dataset.common.NAME.lower():
@@ -292,9 +586,22 @@ def data_load_proposed(data_path, cfg, suggested_threshold = -1):
     # Build KD-tree chunks and obtain each original point's leaf-bucket spatial size.
     # The size follows KDTreeNode.get_spatial_size() in kdtree_grouping_split.py
     # (the surface area of the leaf's bounding box).
-    idx_data, grouping, point_bucket_sizes = create_chunks(
-        coord, optimum_threshold, return_bucket_sizes=True
-    )
+    if SAMPLING == "z_order":
+        idx_data, grouping= create_chunks_z_order(
+            coord, optimum_threshold, alpha=ALPHA
+        )
+    if SAMPLING == "kd_tree":
+        idx_data, grouping= create_chunks_kd_tree(
+                coord, optimum_threshold
+            )
+#     report = inspect_chunks(
+#     coord=coord,
+#     chunks=idx_data,
+#     numpy_list=grouping,
+#     name="scene0496_00_inst_nostuff",
+# )
+    
+    
 
     idx_points = []
     voxel_max = cfg.dataset.test.voxel_max
@@ -313,7 +620,7 @@ def data_load_proposed(data_path, cfg, suggested_threshold = -1):
     # sample = np.concatenate((coord[idx_points[0]], feat[idx_points[0]]), 1)
     # np.save("/mnt/clientshare/samadi/research/frames/f1.npy", sample)
     # exit(0)
-    return coord, feat, label, idx_points, None, None, None, point_bucket_sizes
+    return coord, feat, label, idx_points, None, None, None
 
 
 
@@ -805,6 +1112,8 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
 
     dataset_name = cfg.dataset.common.NAME.lower()
     len_data = len(data_list)
+    print(len_data)
+    
 
     # Folder for per-frame [final predicted label, repetition count] arrays.
     if experiment_folder is None:
@@ -824,9 +1133,12 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
     gravity_dim = cfg.datatransforms.kwargs.gravity_dim
     nearest_neighbor = cfg.get('test_mode', 'multi_voxel') == 'nearest_neighbor'
     print(type(data_list))
+    print(data_list)
+    print(type(data_list))
+    print(len(data_list))
     
-    #data_list = data_list[0, 1, 2, 3, 10, 13, 14, 17, 19, 21, 24, 26, 28, 29, 52]
-    #indices = [0, 1,2, 3, 10, 13, 14, 17, 19, 21, 24, 26, 28, 29, 52]
+    #data_list = data_list[1, 2, 3, 10, 13, 14, 17, 19, 21, 24, 26, 28, 29, 52]
+    #indices = [62,0, 1,2, 3, 10, 13, 14, 17, 19, 21, 24, 26, 28, 29, 52]
     #indices = [251]
     # indices = list(range(0,64))
     # print(indices)
@@ -846,15 +1158,32 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
         
 
         b_val = getattr(cfg, 'b_val', 2) 
+        
         global NOISE_LEVEL
-        NOISE_LEVEL = getattr(cfg, 'noise_val', 14) 
-        print(NOISE_LEVEL) 
+        global ALPHA
+        global SAMPLING 
+        NOISE_LEVEL = getattr(cfg, 'noise_val', 0) 
+        ALPHA = cfg.get("alpha")
+        #ALPHA = getattr(cfg, 'alpha', 0) 
+        #SAMPLING = getattr(cfg, 'sampling', 'z_order') 
+        SAMPLING = cfg.get("sampling")
+        #print(NOISE_LEVEL) 
         
         #pre_process_time = -time.time()
-        (
-            coord, feat, label, idx_points, voxel_idx,
-            reverse_idx_part, reverse_idx, point_bucket_sizes
-        ) = data_load_proposed(data_path, cfg, b_val)
+        if SAMPLING == "z_order" or SAMPLING == "kd_tree":
+            (
+                coord, feat, label, idx_points, voxel_idx,
+                reverse_idx_part, reverse_idx
+            ) = data_load_proposed(data_path, cfg, b_val)
+        elif SAMPLING == "voxel_based":
+            (
+                coord, feat, label, idx_points, voxel_idx,
+                reverse_idx_part, reverse_idx
+            ) = load_data_orig(data_path, cfg)
+        print()
+        print("\n--------- Sample Size:      ", idx_points[0].shape, idx_points[1].shape, "\n")
+        print()
+
 
         # Count how many times each original point occurs in the generated samples.
         # This must be done before idx_points is flattened/converted to a torch tensor below.
@@ -867,6 +1196,19 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
         frame_id = os.path.splitext(os.path.basename(os.fspath(frame_path)))[0]
         if not frame_id:
             frame_id = str(cloud_idx)
+
+
+        # Save visualizations for the first processed scene only.
+        # This uses ground-truth labels and does not run any additional inference.
+        # if cloud_idx == 0:
+        #     save_intro_point_clouds(
+        #         coord=coord,
+        #         feat=feat,
+        #         label=label,
+        #         idx_points=idx_points,
+        #         cmap=getattr(cfg, "cmap", None),
+        #     )
+
 
         # print("before: ", coord.shape)
         # print("before: ", feat.shape)
@@ -1033,18 +1375,18 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
         # column 3 = spatial size (surface area) of the point's KD-tree leaf bucket.
         if experiment_folder:
             final_labels_np = pred.detach().cpu().numpy().reshape(-1)
-            point_bucket_sizes = np.asarray(point_bucket_sizes, dtype=np.float64).reshape(-1)
+            #point_bucket_sizes = np.asarray(point_bucket_sizes, dtype=np.float64).reshape(-1)
             expected_n = repetition_counts.shape[0]
             if final_labels_np.shape[0] != expected_n:
                 raise RuntimeError(
                     f'Frame {frame_id}: prediction count ({final_labels_np.shape[0]}) '
                     f'does not match point count ({expected_n}).'
                 )
-            if point_bucket_sizes.shape[0] != expected_n:
-                raise RuntimeError(
-                    f'Frame {frame_id}: bucket-size count ({point_bucket_sizes.shape[0]}) '
-                    f'does not match point count ({expected_n}).'
-                )
+            # if point_bucket_sizes.shape[0] != expected_n:
+            #     raise RuntimeError(
+            #         f'Frame {frame_id}: bucket-size count ({point_bucket_sizes.shape[0]}) '
+            #         f'does not match point count ({expected_n}).'
+            #     )
             if label is None:
                 raise RuntimeError(
                     f'Frame {frame_id}: ground-truth labels are unavailable, '
@@ -1057,11 +1399,47 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
                     f'does not match point count ({expected_n}).'
                 )
             frame_result = np.column_stack(
-                (final_labels_np, ground_truth_labels_np, repetition_counts, point_bucket_sizes)
+                (final_labels_np, ground_truth_labels_np, repetition_counts)
             )
             output_path = os.path.join(experiment_folder, frame_id + '.npy')
             np.save(output_path, frame_result)
             logging.info(f'Saved frame results: {output_path}, shape={frame_result.shape}')
+
+
+
+        if not hasattr(test, "_debug_cm_printed"):
+            test._debug_cm_printed = True
+
+            print("\n========== CONFUSION MATRIX DEBUG ==========")
+            print("Expected number of classes:", 21)
+
+            for name, tensor in [("pred", pred), ("label", label)]:
+                tensor = torch.as_tensor(tensor).detach()
+
+                print(f"\n{name}:")
+                print("  shape:", tuple(tensor.shape))
+                print("  dtype:", tensor.dtype)
+                print("  min:", tensor.min().item() if tensor.numel() else "empty")
+                print("  max:", tensor.max().item() if tensor.numel() else "empty")
+
+                if tensor.numel():
+                    values, counts = torch.unique(
+                        tensor, return_counts=True
+                    )
+                    print("  unique values:", values.cpu().tolist()[:60])
+
+                    invalid = (tensor < 0) | (tensor >= 21)
+                    print("  invalid value count:", invalid.sum().item())
+
+                    if invalid.any():
+                        print(
+                            "  invalid values:",
+                            torch.unique(tensor[invalid]).cpu().tolist()[:60]
+                        )
+
+            print("============================================\n")
+
+
 
         if label is not None:
             cm.update(pred, label)
@@ -1159,6 +1537,8 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser('Scene segmentation training/testing')
     parser.add_argument('--cfg', type=str, required=True, help='config file')
+    parser.add_argument('--sampling', type=str, required=True, help='sampling type type')
+    parser.add_argument('--alpha', type=float, default=0, help='alpha for trimmed_zorder')
     parser.add_argument('--profile', action='store_true', default=False, help='set to True to profile speed')
     parser.add_argument(
         '--experiment_folder',
@@ -1172,6 +1552,10 @@ if __name__ == "__main__":
     cfg.update(opts)  # overwrite the default arguments in yml
     if args.experiment_folder is not None:
         cfg.experiment_folder = args.experiment_folder
+    if args.sampling is not None:
+        cfg.sampling = args.sampling
+    if args.alpha is not None:
+        cfg.alpha = args.alpha
 
     if cfg.seed is None:
         cfg.seed = np.random.randint(1, 10000)
@@ -1222,3 +1606,4 @@ if __name__ == "__main__":
         mp.spawn(main, nprocs=cfg.world_size, args=(cfg,))
     else:
         main(0, cfg)
+        

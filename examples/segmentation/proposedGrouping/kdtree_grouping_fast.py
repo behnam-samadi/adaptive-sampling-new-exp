@@ -104,7 +104,7 @@ def proposed_grouping(coord, threshold):
     return [np.array(t) for t in leaf_indices]
 
 
-def create_chunks(coord, threshold):
+def create_chunks_kd_tree(coord, threshold):
     print("create chunks")
 
     numpy_list = proposed_grouping(coord, threshold)
