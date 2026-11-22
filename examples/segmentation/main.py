@@ -315,7 +315,7 @@ def load_data_orig(data_path, cfg):
     # print("1before: ", label.shape)
     global NOISE_LEVEL
     #print(NOISE_LEVEL)
-    # coord, feat, label, _, _, _ = add_cluster_with_features_and_labels(coord, feat, label, NOISE_LEVEL)  # Disabled for experiments without synthetic noise
+    coord, feat, label, _, _, _ = add_cluster_with_features_and_labels(coord, feat, label, NOISE_LEVEL)  # Disabled for experiments without synthetic noise
     # print("1after: ", coord.shape)
     # print("1after: ", feat.shape)
     # print("1after: ", label.shape)
@@ -574,7 +574,7 @@ def data_load_proposed(data_path, cfg, suggested_threshold = -1):
     # print(merged.shape)
     # np.save("/mnt/clientshare/samadi/research/frames/scannet_1.npy", np.concatenate((coord, feat), 1))
     
-    #coord, feat, label, _, _, _ = add_cluster_with_features_and_labels(coord, feat, label, NOISE_LEVEL)
+    coord, feat, label, _, _, _ = add_cluster_with_features_and_labels(coord, feat, label, NOISE_LEVEL)
     coord -= coord.min(0)
     if suggested_threshold == -1:
         optimum_threshold = estimate_max_k(coord.shape[0], int(coord.shape[0]*DOWNSAMPLE_RATE_FOR_CHUNKING))
