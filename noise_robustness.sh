@@ -21,7 +21,7 @@ mkdir -p "${EXPERIMENT_DIR}/details"
 
 # Experiment configurations
 NOISE_VALUES=(0 100 200 400)
-SAMPLING_METHODS=("voxel_based" "z_order")
+SAMPLING_METHODS=("z_order")
 
 for SAMPLING in "${SAMPLING_METHODS[@]}"; do
 

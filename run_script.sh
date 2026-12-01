@@ -1,398 +1,103 @@
-# Noise Experiment
-###S3DIS PointNext
-DATASET="S3DIS"
+
+#!/bin/bash
+
+# Noise Robustness Experiments
+# PointNext - Z-Order Sampling
+
+set -o pipefail
+
 BACKBONE="PointNext"
-
-
-# if [ "$DATASET" = "S3DIS" ]; then
-#     B=14
-# elif [ "$DATASET" = "ScanNet" ]; then
-#     B=2
-# else
-#     echo "Unknown dataset: $DATASET"
-#     exit 1
-# fi
-
 B=20
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointnext_l.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointnext-l.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/noise_robustness/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0.02 \
-    --sampling z_order \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_0.txt"
-
-exit 0 
-###S3DIS PointNext
-DATASET="S3DIS"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointnext_l.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointnext-l.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0 \
-    --sampling z_order \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_0.txt"
-
-
-
-exit 0
-### ScanNet PointNext:
-DATASET="ScanNet"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0.2 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details" \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_0.txt"
-
-
-exit 0
-###S3DIS PointNext
-DATASET="S3DIS"
-BACKBONE="PointVector"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-# CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointnext_l.pth"
-# CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointnext-l.yaml"
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointvector.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointvector-l-2.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details_"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0.01 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details" \
-    2>&1 | tee "/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/parakande_tests/s3dis_pointvector_alpha_0.01"
-
-
-exit 0
-
-
-###S3DIS PointNext
-DATASET="ScanNet"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details_"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0.2 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details_" \
-    2>&1 | tee "/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/parakande_tests/scannet_pointnext_alpha_0.2"
-
-
-
-exit 0
-
-
-### ScanNet PointNext:
-DATASET="ScanNet"
-BACKBONE="PointNet++"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/pointne++_scannet_47.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnet++.yaml"
-#CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth"
-#CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0.2 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details" \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_pointnet++_0.2_bucket_3.txt"
-
-
-exit 0
-
-###S3DIS PointNext
-DATASET="ScanNet"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/pointne++_scannet_47.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnet++.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details_"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details_" 
-
-exit 0
-
-### ScanNet PointNext:
-DATASET="ScanNet"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-
-
-
-###S3DIS PointNext
-DATASET="S3DIS"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointnext_l.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointnext-l.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details" \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_0.txt"
-
-
-
-
-### S3DIS PointVector:
-DATASET="S3DIS"
-BACKBONE="PointVector"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointvector.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointvector-l-2.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details" \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_0.txt"
-
-
-### ScanNet PointNext:
-DATASET="ScanNet"
-BACKBONE="PointNext"
-
-if [ "$DATASET" = "S3DIS" ]; then
-    B=14
-elif [ "$DATASET" = "ScanNet" ]; then
-    B=2
-else
-    echo "Unknown dataset: $DATASET"
-    exit 1
-fi
-
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth"
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-
-EXPERIMENT_DIR="/mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/${DATASET}/${BACKBONE}"
-
-# Create directories if they do not exist
-mkdir -p "${EXPERIMENT_DIR}/details"
-
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
-    mode=test --pretrained_path $CHECKPOINT \
-    --alpha 0 \
-    --sampling z_order \
-    --experiment_folder "${EXPERIMENT_DIR}/details" \
-    2>&1 | tee "${EXPERIMENT_DIR}/${BACKBONE}_z_order_alpha_0.txt"
-
-
-
-
-
-exit 0
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-### S3DIS PointVector:
-CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointvector.pth"
-B=14
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointvector-l-2.yaml"
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
- mode=test --pretrained_path $CHECKPOINT \
- --alpha 0 \
- --sampling z_order \
- --experiment_folder /mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/S3DIS/PointVector/details \
- tee /mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/S3DIS/PointVector/PointVector_z_order_alpha_0.txt 
-
-
-### SCanNet PointNext:
-CHECKPOINT="CHECKPOINT='/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth"
-B=2
-CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B \
- mode=test --pretrained_path $CHECKPOINT \
- --alpha 0 \
- --sampling z_order \
- --experiment_folder /mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/SCanNet/PointNext/details \
- tee /mnt/clientshare/samadi/research/DGNet/experiments/z_order_paper/main_table/SCanNet/PointNext/PointNext_z_order_alpha_0.txt 
-
-
-
-
-
-
-
-
-
-
-
-
-
-#Original Text:
-
-#CHECKPOINT="/mnt/clientshare/samadi/research/DGNet/checkpoints/s3dis_pointvector.pth"
-#CHECKPOINT='/mnt/clientshare/samadi/research/DGNet/checkpoints/scannet_pointnext_63acc.pth'
-#B=14
-#CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/s3dis/pointvector-l-2.yaml"
-#CFG="/mnt/clientshare/samadi/research/DGNet/cfgs/scannet/pointnext-l-1.yaml"
-#CUDA_VISIBLE_DEVICES=3 bash script/main_segmentation.sh $CFG wandb.use_wandb=False b_val=$B mode=test --pretrained_path $CHECKPOINT  --experiment_folder /mnt/clientshare/samadi/research/DGNet/experiments/pointvector/z_order 2>&1 | tee /mnt/clientshare/samadi/research/DGNet/experiments/pointvector/z_order/very_temp.txt
+GPU=3
+
+BASE_DIR="/mnt/clientshare/samadi/research/DGNet"
+
+# --------------------------------------------------
+# Dataset-specific experiment configurations
+# --------------------------------------------------
+
+DATASETS=("S3DIS" "ScanNet")
+
+S3DIS_NOISE_VALUES=()
+ScanNet_NOISE_VALUES=(20 30 50)
+
+SAMPLING_METHODS=("z_order")
+
+# --------------------------------------------------
+# Run experiments
+# --------------------------------------------------
+
+for DATASET in "${DATASETS[@]}"; do
+
+    case "$DATASET" in
+        S3DIS)
+            NOISE_VALUES=("${S3DIS_NOISE_VALUES[@]}")
+            CHECKPOINT="${BASE_DIR}/checkpoints/s3dis_pointnext_l.pth"
+            CFG="${BASE_DIR}/cfgs/s3dis/pointnext-l.yaml"
+            ;;
+        ScanNet)
+            NOISE_VALUES=("${ScanNet_NOISE_VALUES[@]}")
+            CHECKPOINT="${BASE_DIR}/checkpoints/scannet_pointnext_63acc.pth"
+            CFG="${BASE_DIR}/cfgs/scannet/pointnext-l.yaml"
+            ;;
+        *)
+            echo "Unknown dataset: $DATASET"
+            exit 1
+            ;;
+    esac
+
+    EXPERIMENT_DIR="${BASE_DIR}/experiments/z_order_paper/noise_robustness/${DATASET}/${BACKBONE}"
+
+    mkdir -p "${EXPERIMENT_DIR}/details"
+
+    # Check required files
+    if [ ! -f "$CHECKPOINT" ]; then
+        echo "ERROR: Checkpoint not found: $CHECKPOINT"
+        exit 1
+    fi
+
+    if [ ! -f "$CFG" ]; then
+        echo "ERROR: Configuration not found: $CFG"
+        exit 1
+    fi
+
+    for SAMPLING in "${SAMPLING_METHODS[@]}"; do
+
+        for NOISE in "${NOISE_VALUES[@]}"; do
+
+            echo "=================================================="
+            echo "Dataset: ${DATASET}"
+            echo "Backbone: ${BACKBONE}"
+            echo "Sampling: ${SAMPLING}"
+            echo "Noise: ${NOISE}"
+            echo "Checkpoint: ${CHECKPOINT}"
+            echo "=================================================="
+
+            LOG_FILE="${EXPERIMENT_DIR}/${BACKBONE}_${SAMPLING}_B${B}_noise_${NOISE}.txt"
+
+            CUDA_VISIBLE_DEVICES=${GPU} bash script/main_segmentation.sh \
+                "$CFG" \
+                wandb.use_wandb=False \
+                b_val=$B \
+                noise_val=$NOISE \
+                mode=test \
+                --pretrained_path "$CHECKPOINT" \
+                --sampling "$SAMPLING" \
+                $([ "$SAMPLING" = "z_order" ] && echo "--alpha 0.02") \
+                2>&1 | tee "$LOG_FILE"
+
+            STATUS=${PIPESTATUS[0]}
+
+            if [ "$STATUS" -ne 0 ]; then
+                echo "ERROR: ${DATASET}, ${SAMPLING}, noise=${NOISE} (exit code ${STATUS})"
+                exit "$STATUS"
+            fi
+
+            echo "Finished: ${DATASET}, ${SAMPLING}, noise=${NOISE}"
+            echo "Log: ${LOG_FILE}"
+
+        done
+    done
+done
+
+echo "All requested experiments completed successfully."

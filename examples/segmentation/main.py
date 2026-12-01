@@ -1350,7 +1350,8 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
                 """
 
             
-            all_logits.append(logits)
+            #all_logits.append(logits)
+            all_logits.append(logits.detach().cpu())
             #all_feat.append(feature)
         all_logits = torch.cat(all_logits, dim=0)
         #all_feat = torch.cat(all_feat, dim=0)
@@ -1358,15 +1359,23 @@ def test(model, data_list, cfg, num_votes=1, experiment_folder=None):
             all_logits = all_logits.transpose(1, 2).reshape(-1, cfg.num_classes)
             #all_feat = all_feat.transpose(1, 2).reshape(-1, 1024)# for pointnext,is 32
 
+        # if not nearest_neighbor:
+        #     # average merge overlapped multi voxels logits to original point set
+        #     idx_points = torch.from_numpy(np.hstack(idx_points)).cuda(non_blocking=True)
+        #     all_logits = scatter(all_logits, idx_points, dim=0, reduce='mean')
+        #     #all_feat = scatter(all_feat, idx_points, dim=0, reduce='mean')
+        # else:
+        #     # interpolate logits by nearest neighbor
+        #     all_logits = all_logits[reverse_idx_part][voxel_idx][reverse_idx]
+        # pred = all_logits.argmax(dim=1)
         if not nearest_neighbor:
-            # average merge overlapped multi voxels logits to original point set
-            idx_points = torch.from_numpy(np.hstack(idx_points)).cuda(non_blocking=True)
+            idx_points = torch.from_numpy(np.hstack(idx_points))
             all_logits = scatter(all_logits, idx_points, dim=0, reduce='mean')
-            #all_feat = scatter(all_feat, idx_points, dim=0, reduce='mean')
         else:
-            # interpolate logits by nearest neighbor
             all_logits = all_logits[reverse_idx_part][voxel_idx][reverse_idx]
-        pred = all_logits.argmax(dim=1)
+
+        # Move only the final predictions back to GPU
+        pred = all_logits.argmax(dim=1).cuda(non_blocking=True)
 
         # Save an N x 4 array:
         # column 0 = final predicted label,

@@ -460,10 +460,10 @@ def create_chunks_z_order(
     print(f"Number of groups after splitting: {len(groups)}")
     #print(f"Group sizes: {[len(group) for group in groups]}")
     print(f"Actual number of samples: {len(chunks)}")
-    print(f"Sample sizes: {[len(chunk) for chunk in chunks]}")
-    print(numpy_list)
-    print(type(numpy_list))
-    print(len(numpy_list))
+    #print(f"Sample sizes: {[len(chunk) for chunk in chunks]}")
+    #print(numpy_list)
+    #print(type(numpy_list))
+    #print(len(numpy_list))
     
 
     return chunks, numpy_list
